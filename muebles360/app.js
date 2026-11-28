@@ -1,10 +1,10 @@
-/* INGEBAM Muebles360 V3.8 — App, cotizador y revisión fotográfica. Ninguna foto se sube sin activar IA. */
+/* INGEBAM Muebles360 V4.0 — App, cotizador y revisión fotográfica. Ninguna foto se sube sin activar IA. */
 (()=>{'use strict';
  const C=window.MueblesCore,Money=new Intl.NumberFormat('es-CL',{style:'currency',currency:'CLP',maximumFractionDigits:0});
  const id=x=>document.getElementById(x),money=x=>Money.format(x),ehtml=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- let state=C.normalize({category:'cocina'}),current=null,selectedModule=0,selectedPhoto=null,photoURL=null,advanced=null,pendingVision=null,photoCorners=[],cornerPickerOpen=false,dragGuideIndex=-1;
+ let state=C.normalize({category:'cocina'}),current=null,selectedModule=0,selectedPartId=null,exploded=false,selectedPhoto=null,photoURL=null,advanced=null,pendingVision=null,photoCorners=[],cornerPickerOpen=false,dragGuideIndex=-1;
  let dragHorizontalRegion=-1,dragHorizontalLine=-1,photoZones=[],activePhotoZone=-1;
- const S=window.MueblesPhotoStudio, M=window.MueblesManufacturing;
+ const S=window.MueblesPhotoStudio, M=window.MueblesManufacturing, P=window.MueblesProfessional;
  let qaChecks={}, technicalFingerprint=null;
  let reviewWeightInputs=[],reviewDrawersInputs=[],reviewShelvesInputs=[];
  const metaIds=['clientName','clientContact','quoteRef','projectStage','projectNotes'];
@@ -17,10 +17,22 @@
  const localViewer=new window.FurnitureViewer(id('viewer'),onSelectPart);let viewer=localViewer;
  const controls=['category','width','height','depth','thickness','modules','baseType','shelves','drawers','frontStyle'];
  function onSelectPart(part){
-  const box=id('selected');if(!part){box.hidden=true;return;}
+  const box=id('selected');selectedPartId=part?.id||null;if(!part){box.hidden=true;renderInspector();return;}
   box.hidden=false;box.replaceChildren();const strong=document.createElement('strong');strong.textContent=part.name;box.append(strong);
   const div=document.createElement('div');div.textContent=`${part.length} × ${part.width} × ${part.thickness} mm`;
-  box.append(div);const detail=document.createElement('div');detail.textContent=`${part.id} · ${part.material} · módulo ${Number.isInteger(part.moduleIndex)?part.moduleIndex+1:'general'}`;box.append(detail);if(Number.isInteger(part.moduleIndex)){selectedModule=part.moduleIndex;syncFields();viewer.selectModule?.(selectedModule)}
+  box.append(div);const detail=document.createElement('div');detail.textContent=`${part.id} · ${part.material} · módulo ${Number.isInteger(part.moduleIndex)?part.moduleIndex+1:'general'}`;box.append(detail);if(Number.isInteger(part.moduleIndex)){selectedModule=part.moduleIndex;syncFields();viewer.selectModule?.(selectedModule)}renderInspector();
+ }
+ function renderInspector(){
+  if(!state)return;
+  const part=current?.model.parts.find(item=>item.id===selectedPartId);
+  const i=Math.max(0,Math.min(state.modules-1,part?.moduleIndex??selectedModule));
+  const type=state.moduleTypes[i];
+  id('inspectorSummary').textContent=part?`${part.id} · ${part.name} · ${part.length} × ${part.width} × ${part.thickness} mm · ${part.material} · ${Number.isInteger(part.moduleIndex)?`módulo ${i+1}`:'pieza de casco'}`:`Módulo ${i+1} · ${type}. Selecciona una pieza en el visor para inspeccionar su ficha.`;
+  id('inspectorWidth').value=state.moduleWidths[i];id('inspectorWidth').disabled=state.modules===1;
+  id('inspectorShelfInset').value=state.moduleShelfInserts[i];id('inspectorShelfInset').disabled=type==='cajones';
+  id('inspectorShelves').value=state.moduleShelves[i];id('inspectorShelves').disabled=type==='cajones';
+  id('inspectorDrawers').value=state.moduleDrawers[i];id('inspectorDrawers').disabled=!['cajones','mixto'].includes(type);
+  id('inspectorHinge').value=state.moduleHingeSides[i];id('inspectorHinge').disabled=type!=='puerta';
  }
  const unitPriceIds=['softCloseHinge','softCloseRunnerPair','sheet15','back3','edgeMeter','hinge','runnerPair','handle','countertopMeter','laborHour','overheadPct','leg','installationHours','deliveryFee','contingencyPct'];
  function getPrices(){const pr={...C.DEFAULT_PRICES,hardwareProfile:id('hardwareProfile').value,sheet18:Math.max(0,Number(id('sheetPrice').value)||0),marginPct:Math.max(0,Number(id('margin').value)||0),includeVat:id('vat').checked,kerfMm:Number(id('kerf').value),trimMm:Number(id('trim').value),allowRotation:id('allowRotation').checked};for(const k of unitPriceIds)pr[k]=Math.max(0,Number(id(k).value)||0);return pr}
@@ -44,8 +56,9 @@
    const btn=document.createElement('button');btn.className='module-pill'+(i===selectedModule?' active':'');
    btn.textContent=String(i+1).padStart(2,'0')+` · ${state.moduleWidths[i]} mm`;
    btn.title=`Módulo ${i+1}: ${state.moduleTypes[i]}`;
-   btn.onclick=()=>{selectedModule=i;syncFields();viewer.selectModule?.(i)};host.append(btn);
+   btn.onclick=()=>{selectedModule=i;selectedPartId=null;viewer.selectPart?.(null);syncFields();viewer.selectModule?.(i)};host.append(btn);
   }
+  renderInspector();
   id('swatches').replaceChildren();for(const [key,f] of Object.entries(C.FINISHES)){
    const btn=document.createElement('button');btn.className='swatch'+(state.finish===key?' on':'');
    btn.style.background=f.color;btn.title=f.label;btn.setAttribute('aria-label',f.label);
@@ -104,7 +117,7 @@
   const nextFingerprint=JSON.stringify({params:state,prices:getPrices()});
   if(technicalFingerprint!==null&&nextFingerprint!==technicalFingerprint)qaChecks={};
   technicalFingerprint=nextFingerprint;
-  current=C.estimate(state,getPrices());const e=current,m=e.model;viewer.setModel(m);viewer.selectModule?.(selectedModule);
+  current=C.estimate(state,getPrices());const e=current,m=e.model;viewer.setModel(m);viewer.selectModule?.(selectedModule);if(selectedPartId&&!m.parts.some(p=>p.id===selectedPartId))selectedPartId=null;viewer.selectPart?.(selectedPartId);renderInspector();
   id('boards').textContent=`${e.boards.sheets18+e.boards.sheets15} planchas`;
   id('backs').textContent=`${e.boards.sheets3} planchas`;
   id('edge').textContent=`${e.edgeMeters.toFixed(1)} m (aprox.)`;
@@ -125,8 +138,8 @@
   renderSheets(e.nesting);renderPurchaseList(e);remember();saveLocal()
  }
  for(const k of controls)id(k).addEventListener('change',e=>{
-  if(k==='category'){state=C.normalize({category:e.target.value,finish:state.finish,thickness:state.thickness});selectedModule=0;viewer.reset()}
-  else if(k==='modules'){const len=Math.round(Number(e.target.value));state={...state,modules:len,moduleTypes:Array.from({length:Math.max(1,len)},(_,i)=>state.moduleTypes[i]||'puerta'),moduleWidths:undefined,moduleShelves:undefined,moduleDrawers:undefined,moduleMixPct:undefined,moduleHingeSides:undefined}}
+  if(k==='category'){state=C.normalize({category:e.target.value,finish:state.finish,thickness:state.thickness});selectedModule=0;selectedPartId=null;viewer.selectPart?.(null);viewer.reset()}
+  else if(k==='modules'){const len=Math.round(Number(e.target.value));state={...state,modules:len,moduleTypes:Array.from({length:Math.max(1,len)},(_,i)=>state.moduleTypes[i]||'puerta'),moduleWidths:undefined,moduleShelves:undefined,moduleDrawers:undefined,moduleMixPct:undefined,moduleHingeSides:undefined,moduleShelfInserts:undefined}}
   else if(['width','height','depth','thickness','shelves','drawers'].includes(k)){state={...state,[k]:Number(e.target.value)};
    if(k==='shelves')state.moduleShelves=Array(state.modules).fill(Number(e.target.value));
    if(k==='drawers')state.moduleDrawers=Array(state.modules).fill(Number(e.target.value));
@@ -136,19 +149,29 @@
  id('moduleType').addEventListener('change',e=>{const moduleTypes=[...state.moduleTypes];moduleTypes[selectedModule]=e.target.value;state={...state,moduleTypes};update()});
  id('moduleMixPct').addEventListener('change',e=>{const arr=[...state.moduleMixPct];arr[selectedModule]=Math.max(25,Math.min(75,Math.round(Number(e.target.value)||45)));state={...state,moduleMixPct:arr};update()});
  id('moduleWidth').addEventListener('change',e=>{state=C.resizeModule(state,selectedModule,Number(e.target.value));update()});
- for(const [control,step] of [['moduleMoveLeft',-1],['moduleMoveRight',1]])id(control).addEventListener('click',()=>{const j=selectedModule+step;if(j<0||j>=state.modules)return;const next={...state};for(const key of ['moduleTypes','moduleWidths','moduleShelves','moduleDrawers','moduleMixPct','moduleHingeSides']){const list=[...state[key]];[list[selectedModule],list[j]]=[list[j],list[selectedModule]];next[key]=list}state=next;selectedModule=j;update()});
+ for(const [control,step] of [['moduleMoveLeft',-1],['moduleMoveRight',1]])id(control).addEventListener('click',()=>{const j=selectedModule+step;if(j<0||j>=state.modules)return;const next={...state};for(const key of ['moduleTypes','moduleWidths','moduleShelves','moduleDrawers','moduleMixPct','moduleHingeSides','moduleShelfInserts']){const list=[...state[key]];[list[selectedModule],list[j]]=[list[j],list[selectedModule]];next[key]=list}state=next;selectedModule=j;update()});
  for(const key of ['moduleDrawers','moduleShelves'])id(key).addEventListener('change',e=>{const p=key==='moduleDrawers'?'moduleDrawers':'moduleShelves';const arr=[...state[p]];arr[selectedModule]=Number(e.target.value);state={...state,[p]:arr};update()});
  for(const k of ['sheetPrice','margin','vat','kerf','trim','allowRotation','hardwareProfile',...unitPriceIds])id(k).addEventListener('change',update);
  id('projectName').addEventListener('change',update);for(const k of metaIds)id(k).addEventListener('change',update);
  id('undoChange').addEventListener('click',()=>{if(!history.past.length)return;history.future.push(snapshot());restoreHistory(history.past.pop())});
  id('redoChange').addEventListener('click',()=>{if(!history.future.length)return;history.past.push(snapshot());restoreHistory(history.future.pop())});
  id('toggleDoors').addEventListener('click',()=>{const open=viewer.toggle();id('toggleDoors').textContent=open?'Cerrar frentes':'Abrir frentes'});
+ id('toggleExploded').addEventListener('click',()=>{exploded=viewer.toggleExploded();id('toggleExploded').classList.toggle('on',exploded);id('toggleExploded').textContent=exploded?'Rearmar vista':'Vista explotada';id('status').textContent=exploded?'Vista explotada solo visual: el despiece y la cotización no cambian.':'Vista normal restablecida.'});
+ id('applyInspector').addEventListener('click',()=>{
+  const part=current?.model.parts.find(x=>x.id===selectedPartId);
+  const i=Math.max(0,Math.min(state.modules-1,part?.moduleIndex??selectedModule));
+  const edits={};
+  for(const [input,key] of [['inspectorWidth','width'],['inspectorShelfInset','shelfInset'],['inspectorShelves','shelves'],['inspectorDrawers','drawers']]){const el=id(input);if(!el.disabled)edits[key]=el.value;}
+  if(!id('inspectorHinge').disabled)edits.hingeSide=id('inspectorHinge').value;
+  try{state=P.applyModuleEdits(state,i,edits);selectedModule=i;update();id('status').textContent=`Módulo ${i+1} actualizado. Revisa despiece, cotización y alertas antes de fabricar.`}
+  catch(error){id('status').textContent=`No se aplicó el cambio: ${error.message}`}
+ });
  id('resetView').addEventListener('click',()=>viewer.reset());
  for(const [k,which] of [['viewFront','front'],['viewSide','side'],['viewTop','top']])id(k).addEventListener('click',()=>viewer.setView?.(which));
  id('enable3D').addEventListener('click',async()=>{
-  const btn=id('enable3D');if(advanced){advanced.dispose();advanced=null;viewer=localViewer;id('viewport').dataset.mode='local';localViewer.setModel(current.model);localViewer.selectModule(selectedModule);btn.textContent='3D avanzado ↗';id('status').textContent='Volviste al visor offline.';return}
+  const btn=id('enable3D');if(advanced){advanced.dispose();advanced=null;viewer=localViewer;id('viewport').dataset.mode='local';localViewer.setModel(current.model);localViewer.isExploded=exploded;localViewer.selectModule(selectedModule);localViewer.selectPart(selectedPartId);btn.textContent='3D avanzado ↗';id('status').textContent='Volviste al visor offline.';return}
   btn.disabled=true;btn.textContent='Cargando Three.js…';id('status').textContent='Intentando cargar el visor 3D con internet…';
-  try{advanced=await window.INGEBAMThree.createThreeViewer(id('viewport'),onSelectPart);viewer=advanced;id('viewport').dataset.mode='3d';viewer.setModel(current.model);viewer.selectModule(selectedModule);btn.textContent='Visor local';id('status').textContent='Visor WebGL avanzado activo. Usa el mouse para girar y seleccionar piezas.'}
+  try{advanced=await window.INGEBAMThree.createThreeViewer(id('viewport'),onSelectPart);viewer=advanced;id('viewport').dataset.mode='3d';viewer.setModel(current.model);viewer.isExploded=exploded;viewer.selectModule(selectedModule);viewer.selectPart?.(selectedPartId);btn.textContent='Visor local';id('status').textContent='Visor WebGL avanzado activo. Usa el mouse para girar y seleccionar piezas.'}
   catch(e){btn.textContent='3D avanzado ↗';id('status').textContent='No fue posible activar WebGL: '+String(e?.message||e).slice(0,160)}finally{btn.disabled=false}
  });
  function clearVision(){pendingVision=null;dragGuideIndex=-1;dragHorizontalRegion=-1;dragHorizontalLine=-1;reviewWeightInputs=[];reviewDrawersInputs=[];reviewShelvesInputs=[];id('visionReviewPanel').hidden=true;id('visionResults').replaceChildren()}
