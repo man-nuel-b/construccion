@@ -37,9 +37,10 @@ function normalize(raw={}){
  const moduleDrawers=Array.from({length:modules},(_,i)=>int(clamp(n(raw.moduleDrawers?.[i],drawers),1,5),drawers));
  const moduleMixPct=Array.from({length:modules},(_,i)=>int(clamp(n(raw.moduleMixPct?.[i],45),25,75),45));
  const moduleHingeSides=Array.from({length:modules},(_,i)=>['left','right'].includes(raw.moduleHingeSides?.[i])?raw.moduleHingeSides[i]:(i%2===0?'left':'right'));
+ const moduleShelfInserts=Array.from({length:modules},(_,i)=>int(clamp(n(raw.moduleShelfInserts?.[i],25),0,150),25));
  const baseType=['zocalo','patas','suspendido'].includes(raw.baseType)?raw.baseType:preset.baseType;
  const frontStyle=raw.frontStyle==='marco'?'marco':'liso';
- return {category,width,height,depth,thickness,modules,moduleTypes,moduleWidths,moduleShelves,moduleDrawers,moduleMixPct,moduleHingeSides,baseType,shelves,drawers,frontStyle,finish:Object.hasOwn(FINISHES,raw.finish)?raw.finish:'roble'};
+ return {category,width,height,depth,thickness,modules,moduleTypes,moduleWidths,moduleShelves,moduleDrawers,moduleMixPct,moduleHingeSides,moduleShelfInserts,baseType,shelves,drawers,frontStyle,finish:Object.hasOwn(FINISHES,raw.finish)?raw.finish:'roble'};
 }
 function resizeModule(raw,index,newWidth){
  const p=normalize(raw);if(!Number.isInteger(index)||index<0||index>=p.modules)return p;
@@ -96,7 +97,7 @@ function generate(raw){
   if(type!=='cajones')for(let j=1;j<=p.moduleShelves[i];j++){
     const usable=type==='mixto'?Math.max(80,innerHeight-lowerH):innerHeight;
     const y=(type==='mixto'?baseY+lowerH+T:baseY+T)+j*usable/(p.moduleShelves[i]+1);
-    add('Repisa interior','interior',cw-4,T,Math.max(80,depthInside-35),x,y,-T/2-12,1,{moduleIndex:i});
+    add('Repisa interior','interior',cw-4,T,Math.max(80,depthInside-10-p.moduleShelfInserts[i]),x,y,-T/2-12,1,{moduleIndex:i});
   }
   if(type==='puerta'){
    const doorW=cw+T-doorGap,doorH=carcassH-2*doorGap;
@@ -125,6 +126,7 @@ function generate(raw){
  }
  if(p.moduleWidths.some(w=>w<280))alerts.push('Hay módulos estrechos: validar funcionamiento de puertas, cajones y herrajes.');
  for(let i=0;i<p.modules;i++){if(p.moduleTypes[i]==='puerta'&&p.moduleWidths[i]>650)alerts.push(`Módulo ${i+1}: puerta de ancho útil ${p.moduleWidths[i]} mm. Revisar peso, cantidad de bisagras y posible división del frente.`);if(['cajones','mixto'].includes(p.moduleTypes[i])&&p.moduleWidths[i]>1000)alerts.push(`Módulo ${i+1}: cajonera ancha; validar correderas, cargas admisibles y refuerzos.`)}
+ for(let i=0;i<p.modules;i++)if(p.moduleShelfInserts[i]>100&&p.moduleTypes[i]!=='cajones')alerts.push(`Módulo ${i+1}: repisa retranqueada más de 100 mm; revisar apoyo y uso previsto.`);
  if(p.baseType==='suspendido')alerts.push('Montaje suspendido: verificar anclajes, soporte y carga real del muro.');
  if(hasTop)alerts.push('Cubierta: no se modelan perforaciones, cantos especiales ni unión a muros.');
  if(p.frontStyle==='marco')alerts.push('El frente moldurado es SOLO una representación visual: NO se incluyen molduras, mecanizados ni horas adicionales en el despiece o precio.');
