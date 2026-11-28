@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="es-CL"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>INGEBAM Muebles360 V3.8 — Diseñador paramétrico, despiece y optimización</title>
+<title>INGEBAM Muebles360 V4.0 — Diseñador paramétrico, despiece y optimización</title>
 <meta name="description" content="Prototipo INGEBAM de diseño de muebles a medida, referencia fotográfica, despiece preliminar y presupuestos."/>
 <meta name="robots" content="noindex,nofollow"/>
 <style>
@@ -85,6 +85,12 @@ dialog.photo-compare::backdrop{background:#000b;backdrop-filter:blur(3px)}
 .qa-item input{width:17px;height:17px;margin-top:2px;flex:none;accent-color:#cfa165}
 .qa-item strong{display:block;font-size:.77rem;font-weight:750;color:#e8ebee}.qa-item small{font-size:.67rem;color:#aebfcd;display:block;line-height:1.45}
 .qa-risk{border-color:#bd7551!important;color:#f6c1a6!important}
+/* V4.0 — inspector y modo explotado */
+.professional-panel{border-color:#9d7855;background:linear-gradient(145deg,#222d37,#172331)}
+.professional-panel .status-line{line-height:1.5}
+.professional-panel .hint{color:#b4c2d0}
+#toggleExploded.on{border-color:#deb77d;color:#ffda9b;background:#453d34}
+@media(max-width:700px){.professional-panel{order:0}}
 </style></head>
 <body>
 <header><div class="brand"><span class="brandmark">IB</span><div><div class="brand-name">INGEBAM <span style="color:#dcb47e">Muebles360</span></div><div class="brand-sub">Diseño · Despiece · Cotización</div></div></div><div class="header-actions"><span class="badge">Demostración no oficial</span><button id="undoChange" class="quiet" title="Deshacer edición" disabled>↶ Deshacer</button><button id="redoChange" class="quiet" title="Rehacer edición" disabled>↷ Rehacer</button><button id="newProject" class="quiet">Nuevo</button><label class="btn file-picker" for="loadProject">Abrir proyecto<input id="loadProject" type="file" accept="application/json,.json"></label><button id="saveProject" class="primary">Guardar proyecto</button></div></header>
@@ -136,8 +142,20 @@ dialog.photo-compare::backdrop{background:#000b;backdrop-filter:blur(3px)}
 <div class="small-actions"><button id="moduleMoveLeft" title="Intercambiar posición con el módulo anterior">← Mover módulo</button><button id="moduleMoveRight" title="Intercambiar posición con el módulo siguiente">Mover módulo →</button></div><p class="field-note">Selecciona un frente desde el visor o usa los botones 01, 02, 03…</p></section>
  <section class="panel"><div class="section-head"><h2>Terminaciones</h2><span class="section-num">04</span></div><div class="swatches swatchbar" id="swatches"></div><div class="input-row" style="margin-top:10px"><label class="input-label" for="frontStyle">Estilo visual de las puertas</label><select id="frontStyle"><option value="liso">Liso contemporáneo</option><option value="marco">Con marco decorativo (aproximación)</option></select><p class="hint">El marco es solo una simulación visual; su fabricación y costo no están incluidos.</p></div></section>
 </aside>
-<section class="viewport" id="viewport" aria-label="Visor de mueble tridimensional"><canvas id="viewer" aria-label="Modelo tridimensional interactivo"></canvas><div class="viewer-tools"><button id="viewFront">Frente</button><button id="viewSide">Lateral</button><button id="viewTop">Planta</button><button id="toggleDoors">Abrir frentes</button><button id="resetView" title="Restablecer vista">↺ Vista</button><button id="enable3D" class="accent-view" title="Three.js requiere conexión a internet">3D avanzado ↗</button></div><div class="float" id="hud" aria-live="polite">Modelo paramétrico: medidas aproximadas</div><div class="selected" id="selected" hidden></div></section>
+<section class="viewport" id="viewport" aria-label="Visor de mueble tridimensional"><canvas id="viewer" aria-label="Modelo tridimensional interactivo"></canvas><div class="viewer-tools"><button id="viewFront">Frente</button><button id="viewSide">Lateral</button><button id="viewTop">Planta</button><button id="toggleDoors">Abrir frentes</button><button id="toggleExploded" title="Separación visual, no altera el despiece">Vista explotada</button><button id="resetView" title="Restablecer vista">↺ Vista</button><button id="enable3D" class="accent-view" title="Three.js requiere conexión a internet">3D avanzado ↗</button></div><div class="float" id="hud" aria-live="polite">Modelo paramétrico: medidas aproximadas</div><div class="selected" id="selected" hidden></div></section>
 <aside class="side right">
+ <section class="panel professional-panel" id="professionalPanel" aria-label="Inspector contextual de componentes">
+ <div class="section-head"><h2>Inspector de componentes</h2><span class="section-num">V4.0</span></div>
+ <p class="status-line" id="inspectorSummary" role="status" aria-live="polite">Haz clic en una pieza del visor para inspeccionarla; selecciona un módulo para editarlo.</p>
+ <div class="two"><div class="input-row"><label class="input-label" for="inspectorWidth">Ancho útil módulo (mm)</label><input type="number" id="inspectorWidth" min="260" max="3600" step="1"></div>
+ <div class="input-row"><label class="input-label" for="inspectorShelfInset">Retiro de profundidad de repisas (mm)</label><input type="number" id="inspectorShelfInset" min="0" max="150" step="1"></div></div>
+ <div class="two"><div class="input-row"><label class="input-label" for="inspectorShelves">Repisas (un.)</label><input type="number" id="inspectorShelves" min="0" max="5" step="1"></div>
+ <div class="input-row"><label class="input-label" for="inspectorDrawers">Cajones (un.)</label><input type="number" id="inspectorDrawers" min="1" max="5" step="1"></div></div>
+ <div class="input-row"><label class="input-label" for="inspectorHinge">Apertura de puerta</label><select id="inspectorHinge"><option value="left">Izquierda</option><option value="right">Derecha</option></select></div>
+ <button id="applyInspector" class="action-full primary" type="button">Aplicar ajustes al módulo</button>
+ <p class="hint">Solo edita parámetros constructivos admitidos. El cambio regenera geometría, despiece, cotización y compras. No modela mecanizados CNC.</p>
+ </section>
+
  <section class="panel"><div class="section-head"><h2>Costeo preliminar</h2><span class="section-num">05</span></div><div class="two"><div class="input-row"><label class="input-label" for="sheetPrice">Plancha principal (CLP)</label><input id="sheetPrice" type="number" min="0" step="1000" value="52000"></div><div class="input-row"><label class="input-label" for="margin">Margen bruto objetivo (%)</label><input id="margin" type="number" min="0" max="75" value="25"></div></div><div class="input-row"><label class="input-label" for="hardwareProfile">Tipo de herrajes</label><select id="hardwareProfile"><option value="estandar">Estándar</option><option value="cierre_suave">Cierre suave (premium)</option></select><p class="hint">Cambia costos de bisagras y correderas. La compatibilidad debe verificarse con las fichas del proveedor.</p></div><details class="price-details"><summary>Editar precios de materiales y mano de obra</summary><div class="two" style="padding-top:13px">
 <div class="input-row"><label class="input-label" for="sheet15">Plancha 15 mm</label><input id="sheet15" type="number" min="0" step="1000" value="46000"></div>
 <div class="input-row"><label class="input-label" for="back3">MDF 3 mm</label><input id="back3" type="number" min="0" step="1000" value="17000"></div>
@@ -248,5 +266,5 @@ window.Muebles360Config = Object.freeze({
 })();
 </script>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
-<script src="./furnitureCore.js"></script><script src="./viewer.js"></script><script src="./vision.js"></script><script src="./photoStudio.js"></script><script src="./renderer3d.js"></script><script src="./quoteEngine.js"></script><script src="./manufacturing.js"></script><script src="./app.js"></script>
+<script src="./furnitureCore.js"></script><script src="./professionalTools.js"></script><script src="./viewer.js"></script><script src="./vision.js"></script><script src="./photoStudio.js"></script><script src="./renderer3d.js"></script><script src="./quoteEngine.js"></script><script src="./manufacturing.js"></script><script src="./app.js"></script>
 </body></html>
